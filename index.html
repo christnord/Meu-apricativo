@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Apps Pro - Online Only</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #00c853;
+            --bg-color: #0f172a;
+            --card-color: #1e293b;
+            --text-color: #f8fafc;
+            --border-color: #334155;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Bloqueio de Internet Offline */
+        #offline-screen {
+            display: none;
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: #111; z-index: 9999;
+            flex-direction: column; justify-content: center; align-items: center;
+            color: #ff1744; text-align: center; padding: 20px;
+        }
+
+        .container {
+            width: 100%; max-width: 550px;
+            background: var(--card-color);
+            border-radius: 16px; padding: 24px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+        }
+
+        header { display: flex; align-items: center; margin-bottom: 20px; }
+        header h1 { font-size: 22px; margin-left: 12px; }
+
+        /* Abas de Modo de Criação */
+        .mode-tabs {
+            display: flex; gap: 10px; margin-bottom: 20px;
+            background: #0f172a; padding: 6px; border-radius: 8px;
+        }
+        .tab-btn {
+            flex: 1; padding: 10px; background: transparent; color: #94a3b8;
+            border: none; cursor: pointer; border-radius: 6px; font-weight: bold;
+        }
+        .tab-btn.active {
+            background: var(--primary-color); color: white;
+        }
+
+        .progress-container {
+            width: 100%; background-color: #334155;
+            border-radius: 10px; margin-bottom: 24px;
+            position: relative; height: 20px; overflow: hidden;
+        }
+        .progress-bar {
+            width: 0%; height: 100%;
+            background: linear-gradient(90deg, #00c853, #00b0ff);
+            transition: width 0.3s;
+        }
+        .progress-text {
+            position: absolute; width: 100%; text-align: center;
+            font-size: 12px; color: white; font-weight: bold; line-height: 20px;
+        }
+
+        .step { display: none; }
+        .step.active { display: block; }
+
+        .editor-group { display: none; }
+        .editor-group.active { display: block; }
+
+        label { display: block; font-weight: 600; margin: 12px 0 6px 0; font-size: 14px; color: #cbd5e1; }
+        textarea, input {
+            width: 100%; padding: 12px; background: #0f172a;
+            border: 1px solid var(--border-color); border-radius: 8px;
+            color: white; font-size: 14px; outline: none;
+        }
+        textarea { height: 110px; font-family: monospace; resize: vertical; }
+        textarea:focus, input:focus { border-color: var(--primary-color); }
+
+        /* Escolha de Cores */
+        .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 15px 0; }
+        .color-option { height: 40px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+        .color-option.selected { border-color: white; transform: scale(1.05); }
+
+        /* Botões */
+        .btn-group { display: flex; gap: 12px; margin-top: 24px; }
+        button.action-btn {
+            flex: 1; padding: 14px; border: none; border-radius: 8px;
+            font-size: 16px; font-weight: bold; cursor: pointer;
+        }
+        .btn-next { background: var(--primary-color); color: white; }
+        .btn-back { background: #475569; color: white; }
+
+        /* Preview Lateral/Modal */
+        .preview-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000;
+        }
+        .phone-container {
+            width: 340px; height: 620px; background: #000;
+            border-radius: 36px; padding: 12px; display: flex; flex-direction: column;
+            border: 4px solid #334155;
+        }
+        .phone-screen { flex: 1; background: white; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; }
+        .phone-header { height: 45px; color: white; display: flex; align-items: center; padding: 0 15px; font-weight: bold; }
+        .phone-body { flex: 1; background: #fff; color: #000; overflow: auto; }
+    </style>
+</head>
+<body>
+
+<div id="offline-screen">
+    <i class="fa-solid fa-wifi-slash fa-4x" style="margin-bottom: 20px;"></i>
+    <h2>Falha na Conexão!</h2>
+    <p style="margin-top: 10px; color: #94a3b8;">Este aplicativo requer acesso ativo à internet para funcionar.</p>
+</div>
+
+<div class="container">
+    <header>
+        <i class="fa-solid fa-cubes" style="font-size: 24px; color: var(--primary-color);"></i>
+        <h1 id="page-title">Configuração do App</h1>
+    </header>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progress-bar"></div>
+        <div class="progress-text" id="progress-text">0%</div>
+    </div>
+
+    <div class="step active" id="step-1">
+        <div class="mode-tabs">
+            <button class="tab-btn active" onclick="switchEditorMode('separated')">Código Separado</button>
+            <button class="tab-btn" onclick="switchEditorMode('unified')">Tudo Junto (HTML5)</button>
+        </div>
+
+        <input type="text" id="app-name" placeholder="Nome do seu Aplicativo" style="margin-bottom: 10px;">
+
+        <div id="editor-separated" class="editor-group active">
+            <label><i class="fa-brands fa-html5"></i> Estrutura HTML</label>
+            <textarea id="code-html" placeholder="<div>\n  <h1>Olá Mundo</h1>\n</div>"></textarea>
+            
+            <label><i class="fa-brands fa-css3-alt"></i> Estilização CSS</label>
+            <textarea id="code-css" placeholder="h1 {\n  color: blue;\n}"></textarea>
+            
+            <label><i class="fa-brands fa-js"></i> Lógica JavaScript</label>
+            <textarea id="code-js" placeholder="console.log('App rodando!');"></textarea>
+        </div>
+
+        <div id="editor-unified" class="editor-group">
+            <label><i class="fa-solid fa-code"></i> Arquivo Único (HTML/CSS/JS Integrados)</label>
+            <textarea id="code-unified" style="height: 320px;" placeholder="<!DOCTYPE html>\n<html>\n<head>\n<style>\n/* Seu CSS aqui */\n</style>\n</head>\n<body>\n\n<script>\n// Seu JS\n</script>\n</body>\n</html>"></textarea>
+        </div>
+
+        <div class="btn-group">
+            <button class="action-btn btn-next" onclick="goToStep(2)">Próximo Passo</button>
+        </div>
+    </div>
+
+    <div class="step" id="step-2">
+        <label>Tema de Cores do Menu</label>
+        <div class="color-grid">
+            <div class="color-option selected" style="background: #1e3a8a;" onclick="selectColor('#1e3a8a', this)"></div>
+            <div class="color-option" style="background: #b91c1c;" onclick="selectColor('#b91c1c', this)"></div>
+            <div class="color-option" style="background: #047857;" onclick="selectColor('#047857', this)"></div>
+            <div class="color-option" style="background: #6d28d9;" onclick="selectColor('#6d28d9', this)"></div>
+        </div>
+
+        <div class="btn-group">
+            <button class="action-btn btn-back" onclick="goToStep(1)">Voltar</button>
+            <button class="action-btn btn-next" onclick="openPreview()">Pré-visualizar App</button>
+        </div>
+    </div>
+
+    <div class="step" id="step-3">
+        <div style="text-align: center; padding: 20px 0;">
+            <i class="fa-solid fa-circle-check fa-4x" style="color: var(--primary-color); margin-bottom: 15px;"></i>
+            <h2>App Compilado com Sucesso!</h2>
+            <p style="color: #94a3b8; margin: 10px 0 20px 0; font-size: 14px;">Nenhum anúncio foi injetado no seu pacote.</p>
+            <button class="action-btn btn-next" style="width: 100%;" onclick="buildAndDownloadZip()"><i class="fa-solid fa-file-zipper"></i> BAIXAR PROJETO PRONTO</button>
+        </div>
+    </div>
+</div>
+
+<div class="preview-overlay" id="preview-modal">
+    <div class="phone-container">
+        <div class="phone-screen">
+            <div class="phone-header" id="phone-nav-bar">
+                <span id="phone-title-text">App</span>
+            </div>
+            <iframe class="phone-body" id="phone-runtime" frameBorder="0"></iframe>
+        </div>
+        <div class="btn-group" style="padding-top: 12px;">
+            <button class="action-btn btn-back" onclick="closePreview()">Ajustar Código</button>
+            <button class="action-btn btn-next" onclick="generateFinalApp()">Confirmar e Gerar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'separated';
+    let selectedColorHex = '#1e3a8a';
+
+    // SISTEMA ONLINE OBRIGATÓRIO: Monitora o estado da rede continuamente
+    function checkNetworkStatus() {
+        const offlineScreen = document.getElementById('offline-screen');
+        if (!navigator.onLine) {
+            offlineScreen.style.display = 'flex';
+        } else {
+            offlineScreen.style.display = 'none';
+        }
+    }
+    window.addEventListener('online', checkNetworkStatus);
+    window.addEventListener('offline', checkNetworkStatus);
+    setInterval(checkNetworkStatus, 2000); // Checagem dupla preventiva
+    checkNetworkStatus();
+
+    function switchEditorMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.editor-group').forEach(e => e.classList.remove('active'));
+        
+        if(mode === 'separated') {
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            document.getElementById('editor-separated').classList.add('active');
+        } else {
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+            document.getElementById('editor-unified').classList.add('active');
+        }
+    }
+
+    function goToStep(step) {
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        document.getElementById('step-' + step).classList.add('active');
+        
+        const progressMap = {1: 0, 2: 50, 3: 100};
+        document.getElementById('progress-bar').style.width = progressMap[step] + '%';
+        document.getElementById('progress-text').innerText = progressMap[step] + '%';
+    }
+
+    function selectColor(color, el) {
+        selectedColorHex = color;
+        document.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+        el.classList.add('selected');
+    }
+
+    function assembleCode() {
+        if (currentMode === 'separated') {
+            const html = document.getElementById('code-html').value;
+            const css = document.getElementById('code-css').value;
+            const js = document.getElementById('code-js').value;
+            return `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <style>${css}</style>
+                </head>
+                <body>
+                    ${html}
+                    <script>${js}<\/script>
+                </body>
+                </html>
+            `;
+        } else {
+            return document.getElementById('code-unified').value;
+        }
+    }
+
+    function openPreview() {
+        const appName = document.getElementById('app-name').value || "Meu App";
+        document.getElementById('phone-title-text').innerText = appName;
+        document.getElementById('phone-nav-bar').style.background = selectedColorHex;
+
+        const finalSource = assembleCode();
+        const iframe = document.getElementById('phone-runtime');
+        
+        document.getElementById('preview-modal').style.display = 'flex';
+        
+        // Injeta o código processado para renderização imediata do simulador
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();
+        doc.write(finalSource);
+        doc.close();
+    }
+
+    function closePreview() {
+        document.getElementById('preview-modal').style.display = 'none';
+    }
+
+    function generateFinalApp() {
+        closePreview();
+        goToStep(3);
+    }
+
+    function buildAndDownloadZip() {
+        const zip = new JSZip();
+        const appName = document.getElementById('app-name').value || "App_Projeto";
+        const finalContent = assembleCode();
+
+        // Salva de forma limpa e sem propagandas
+        zip.file("index.html", finalContent);
+
+        zip.generateAsync({type:"blob"}).then(function(content) {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(content);
+            link.download = `${appName.replace(/\s+/g, '_')}_source.zip`;
+            link.click();
+        });
+    }
+</script>
+</body>
+</html>
